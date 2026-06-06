@@ -1,0 +1,49 @@
+{
+  "name": "kitten-buddy",
+  "version": "0.1.0",
+  "description": "A cute autonomous desktop kitten you share with someone you love",
+  "main": "main.js",
+  "author": "Rameez",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "gen-config": "node scripts/gen-config.js",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.rameez.kittenbuddy",
+    "productName": "Kitten Buddy",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "target": ["dmg"],
+      "icon": "build/icon.png",
+      "category": "public.app-category.entertainment",
+      "extendInfo": { "LSUIElement": 1 }
+    },
+    "win": {
+      "target": ["nsis"],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  }
+}

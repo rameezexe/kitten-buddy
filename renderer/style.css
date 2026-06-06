@@ -1,0 +1,322 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;          /* the whole window is see-through */
+  cursor: default;                  /* keep the real cursor visible over the kitten */
+  -webkit-user-select: none;
+}
+
+/* ---- Presence pill (top-right, subtle, non-interactive) ---- */
+.status {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px 5px 9px;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  color: #e8edf5;
+  background: rgba(28, 32, 40, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  backdrop-filter: blur(8px);
+  pointer-events: none;            /* never blocks anything underneath */
+  opacity: 0.55;
+  transition: opacity 0.3s ease;
+}
+.status .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #8a93a3;             /* gray = offline */
+  box-shadow: 0 0 0 0 rgba(0,0,0,0);
+}
+.status.connecting .dot { background: #e0b54a; }   /* amber = connecting */
+.status.online {
+  opacity: 0.92;
+  color: #eafff0;
+}
+.status.online .dot {
+  background: #45d27a;             /* green = partner online */
+  animation: pulseDot 1.8s ease-in-out infinite;
+}
+@keyframes pulseDot {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(69, 210, 122, 0.5); }
+  50%      { box-shadow: 0 0 0 5px rgba(69, 210, 122, 0); }
+}
+
+/* ---- The kitten container is positioned in JS via transform ---- */
+#kitten {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 96px;
+  height: 88px;
+  will-change: transform;
+}
+
+.cat {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform-origin: bottom center;
+}
+
+/* facing left vs right flips the whole drawing */
+#kitten.face-left .cat { transform: scaleX(-1); }
+
+/* clickable affordance when you hover the kitten to pet it */
+#kitten.hover .cat { cursor: pointer; }
+
+/* ---------- Shadow ---------- */
+.shadow {
+  position: absolute;
+  left: 22px;
+  bottom: 2px;
+  width: 54px;
+  height: 12px;
+  background: rgba(0, 0, 0, 0.18);
+  border-radius: 50%;
+  filter: blur(2px);
+  transform-origin: center;
+}
+#kitten.walk .shadow,
+#kitten.zoom .shadow { animation: shadowPulse 0.42s ease-in-out infinite; }
+@keyframes shadowPulse {
+  0%, 100% { transform: scale(1);    opacity: 1; }
+  50%      { transform: scale(0.82); opacity: 0.7; }
+}
+
+/* ===================== Body motion ===================== */
+
+/* gentle idle breathing */
+#kitten.idle .torso,
+#kitten.idle .head { animation: breathe 2.6s ease-in-out infinite; }
+@keyframes breathe {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-1px); }
+}
+
+/* squash-and-stretch hop while walking, faster for zoomies */
+#kitten.walk .cat { animation: hop 0.42s ease-in-out infinite; }
+#kitten.zoom .cat { animation: hop 0.26s ease-in-out infinite; }
+@keyframes hop {
+  0%, 100% { transform: translateY(0)    scaleY(1); }
+  50%      { transform: translateY(-7px) scaleY(0.95); }
+}
+/* keep the flip when facing left, combined with the hop */
+#kitten.face-left.walk .cat { animation: hopFlip 0.42s ease-in-out infinite; }
+#kitten.face-left.zoom .cat { animation: hopFlip 0.26s ease-in-out infinite; }
+@keyframes hopFlip {
+  0%, 100% { transform: scaleX(-1) translateY(0)    scaleY(1); }
+  50%      { transform: scaleX(-1) translateY(-7px) scaleY(0.95); }
+}
+
+/* ===================== Tail ===================== */
+.tail { transform-origin: 73px 66px; animation: wag 1.7s ease-in-out infinite; }
+#kitten.walk .tail,
+#kitten.pet  .tail { animation: wag 0.6s ease-in-out infinite; }
+#kitten.zoom .tail { animation: wag 0.32s ease-in-out infinite; }
+@keyframes wag {
+  0%, 100% { transform: rotate(6deg); }
+  50%      { transform: rotate(-12deg); }
+}
+
+/* ===================== Ears ===================== */
+.ear { transform-box: fill-box; transform-origin: bottom center; }
+/* perk + twitch when surprised or zooming */
+#kitten.surprise .ear-left,
+#kitten.zoom .ear-left  { animation: twitchL 0.3s ease-in-out 3; }
+#kitten.surprise .ear-right,
+#kitten.zoom .ear-right { animation: twitchR 0.3s ease-in-out 3; }
+@keyframes twitchL { 0%,100%{transform:rotate(0)} 50%{transform:rotate(-10deg)} }
+@keyframes twitchR { 0%,100%{transform:rotate(0)} 50%{transform:rotate(10deg)} }
+
+/* ===================== Eyes ===================== */
+.eyes-closed { display: none; }
+
+/* blink occasionally while eyes are open */
+.eyes-open { animation: blink 4.4s infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes blink {
+  0%, 93%, 100% { transform: scaleY(1); }
+  96%           { transform: scaleY(0.08); }
+}
+
+/* sleeping, petted, and happy all show the soft closed/curved eyes */
+#kitten.sleep .eyes-open,
+#kitten.pet   .eyes-open,
+#kitten.happy .eyes-open { display: none; }
+#kitten.sleep .eyes-closed,
+#kitten.pet   .eyes-closed,
+#kitten.happy .eyes-closed { display: block; }
+
+/* ===================== Blush ===================== */
+.blush { opacity: 0; transition: opacity 0.25s ease; }
+#kitten.pet   .blush,
+#kitten.happy .blush { opacity: 0.9; }
+
+/* a little happy bounce on click */
+#kitten.happy .cat { animation: pop 0.5s ease; }
+@keyframes pop {
+  0%   { transform: translateY(0)    scale(1); }
+  30%  { transform: translateY(-12px) scale(1.08); }
+  60%  { transform: translateY(0)    scale(0.96); }
+  100% { transform: translateY(0)    scale(1); }
+}
+
+/* ===================== Sleepy Zzz ===================== */
+.zzz {
+  position: absolute;
+  top: -16px;
+  right: 0;
+  font-family: system-ui, sans-serif;
+  font-weight: 700;
+  color: #7aa2d6;
+  opacity: 0;
+  font-size: 13px;
+}
+.zzz span { font-size: 10px; opacity: 0.85; }
+.zzz span:last-child { font-size: 8px; }
+#kitten.sleep .zzz { animation: floatz 2.8s ease-in-out infinite; opacity: 1; }
+@keyframes floatz {
+  0%   { transform: translateY(0) scale(0.8); opacity: 0; }
+  30%  { opacity: 1; }
+  100% { transform: translateY(-20px) scale(1.1); opacity: 0; }
+}
+
+/* ===================== Floating hearts ===================== */
+.heart {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: floatHeart 1.1s ease-out forwards;
+}
+.heart::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #ff6b8b;
+  clip-path: path("M7 12 C2 8 0 5 0 3 C0 1 1.5 0 3 0 C4.4 0 6 1 7 2.4 C8 1 9.6 0 11 0 C12.5 0 14 1 14 3 C14 5 12 8 7 12 Z");
+}
+@keyframes floatHeart {
+  0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+  20%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -160%) scale(1.1); }
+}
+
+/* ===================== Groom / scratch ===================== */
+.head { transform-box: fill-box; transform-origin: center bottom; }
+#kitten.groom .head { animation: groomHead 0.5s ease-in-out infinite; }
+@keyframes groomHead {
+  0%, 100% { transform: rotate(0deg); }
+  25%      { transform: rotate(-9deg); }
+  75%      { transform: rotate(9deg); }
+}
+#kitten.groom .ear-left  { animation: twitchL 0.5s ease-in-out infinite; }
+#kitten.groom .ear-right { animation: twitchR 0.5s ease-in-out infinite; }
+
+/* ===================== Yawn ===================== */
+.mouth-open { display: none; transform-box: fill-box; transform-origin: center top; }
+#kitten.yawn .eyes-open   { display: none; }
+#kitten.yawn .eyes-closed { display: block; }
+#kitten.yawn .mouth-open  { display: block; animation: yawnMouth 1.4s ease; }
+#kitten.yawn .head        { animation: yawnHead 1.4s ease; }
+@keyframes yawnMouth {
+  0%, 100% { transform: scaleY(0.2); opacity: 0; }
+  35%, 70% { transform: scaleY(1);   opacity: 1; }
+}
+@keyframes yawnHead {
+  0%, 100% { transform: rotate(0deg)  translateY(0); }
+  45%      { transform: rotate(-3deg) translateY(-2px); }
+}
+
+/* ===================== Stretch (on waking) ===================== */
+#kitten.stretch .body { animation: stretchBody 1s ease; }
+@keyframes stretchBody {
+  0%   { transform: scaleX(1)    scaleY(1); }
+  45%  { transform: scaleX(1.18) scaleY(0.86); }
+  100% { transform: scaleX(1)    scaleY(1); }
+}
+
+/* ===================== Visiting: your kitten leaving ===================== */
+#kitten.gone { opacity: 0; transition: opacity 0.4s ease; }
+
+/* ===================== Guest kitten (partner visiting) ===================== */
+.guest {
+  position: absolute;
+  left: 0; top: 0;
+  width: 96px;
+  height: 88px;
+  pointer-events: none;
+  will-change: transform;
+}
+.guest .flip { position: absolute; inset: 0; transform-origin: center; }
+.guest.face-left .flip { transform: scaleX(-1); }
+/* tint the guest a different color so it reads as "her" kitten */
+.guest .cat { filter: hue-rotate(165deg) saturate(0.8) brightness(1.05); }
+.guest.walking .cat { animation: hop 0.42s ease-in-out infinite; }
+.guest .nametag {
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(28, 32, 40, 0.72);
+  color: #fff;
+  font: 600 11px system-ui, sans-serif;
+  padding: 2px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+  backdrop-filter: blur(6px);
+}
+
+/* ===================== Toast ===================== */
+.toast {
+  position: absolute;
+  top: 54px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(28, 32, 40, 0.72);
+  color: #fff;
+  font: 600 13px system-ui, sans-serif;
+  padding: 7px 14px;
+  border-radius: 999px;
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+  animation: toastInOut 2.6s ease forwards;
+}
+@keyframes toastInOut {
+  0%   { opacity: 0; transform: translateX(-50%) translateY(-8px); }
+  12%  { opacity: 1; transform: translateX(-50%) translateY(0); }
+  82%  { opacity: 1; transform: translateX(-50%) translateY(0); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-8px); }
+}
+
+/* ===================== Surprise mark ===================== */
+.mark {
+  position: absolute;
+  top: -20px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: system-ui, sans-serif;
+  font-weight: 800;
+  font-size: 18px;
+  color: #ffd23f;
+  -webkit-text-stroke: 1px #d89b00;
+  opacity: 0;
+}
+#kitten.surprise .mark { animation: pingMark 0.6s ease; }
+@keyframes pingMark {
+  0%   { opacity: 0; transform: translateX(-50%) translateY(6px) scale(0.6); }
+  40%  { opacity: 1; transform: translateX(-50%) translateY(-2px) scale(1.15); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-6px) scale(1); }
+}

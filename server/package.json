@@ -1,0 +1,13 @@
+{
+  "name": "kitten-relay",
+  "version": "0.1.0",
+  "description": "Tiny WebSocket relay that pairs two kitten apps by a shared code",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

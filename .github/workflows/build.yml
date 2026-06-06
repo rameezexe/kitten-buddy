@@ -1,0 +1,56 @@
+name: build
+
+# Builds both installers in the cloud:
+#   * macOS .dmg pre-configured as "Rameez" (for you)
+#   * Windows .exe pre-configured as "Angiee" (for her)
+# Download them from the run's Artifacts section.
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - name: Bake config (Rameez)
+        run: node scripts/gen-config.js
+        env:
+          BUDDY_NAME: Rameez
+          BUDDY_PARTNER: Angiee
+          BUDDY_CORNER: bottom-right
+      - name: Build macOS app
+        run: npx electron-builder --mac --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"   # unsigned (personal build)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KittenBuddy-mac-Rameez
+          path: dist/*.dmg
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - name: Bake config (Angiee)
+        run: node scripts/gen-config.js
+        env:
+          BUDDY_NAME: Angiee
+          BUDDY_PARTNER: Rameez
+          BUDDY_CORNER: bottom-right
+      - name: Build Windows installer
+        run: npx electron-builder --win --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KittenBuddy-win-Angiee
+          path: dist/*.exe
