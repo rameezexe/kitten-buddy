@@ -32,6 +32,7 @@
       "target": ["dmg"],
       "icon": "build/icon.png",
       "category": "public.app-category.entertainment",
+      "identity": "-",
       "extendInfo": { "LSUIElement": 1 }
     },
     "win": {
