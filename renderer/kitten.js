@@ -3,10 +3,11 @@
 //   * lives along the BOTTOM of the screen and does its own thing: wanders,
 //     sits, naps, looks around. It does NOT chase the cursor (that's what was
 //     distracting). It only reacts when you go to it.
-//   * on-demand interaction: hover to pet, left-click = heart, right-click =
-//     send your kitten to visit your partner.
-//   * reacts to the partner over the network (buddy-event): hearts + a guest
-//     kitten that walks onto the screen for a visit.
+//   * on-demand interaction: hover to pet (auto-sends a heart). Everything else
+//     is in the menu-bar menu (heart, visit, cuddle, message) so the overlay
+//     never needs clicks and can never block work.
+//   * reacts to the partner over the network (buddy-event): hearts, a visiting
+//     guest kitten, thought bubbles, and cuddle mode (both meet in the middle).
 // ---------------------------------------------------------------------------
 
 const el = document.getElementById('kitten');
@@ -23,6 +24,8 @@ const HOVER_PAD   = 14;       // px of slack around the body for easier hovering
 const VISIT_AWAY  = 9000;     // ms your kitten spends "on her screen"
 const NOTICE_DIST = 150;      // cursor within this -> it turns to look at you
 const WAKE_DIST   = 100;      // cursor this close -> it wakes from a nap
+const CUDDLE_MS   = 12000;    // ms the two kittens cuddle in the middle
+const BUBBLE_MS   = 5000;     // ms a thought bubble stays up
 
 // The line it lives along — a bit above the very bottom of the screen.
 function floorY() { return window.innerHeight - H - FLOOR_OFFSET; }
@@ -65,6 +68,13 @@ let exitPoint = null;
 let visitReturnAt = 0;
 let returnX = kitten.x;
 
+// Cuddle + thought-bubble state.
+let cuddling = false;
+let cuddleUntil = 0;
+let cuddleSlotX = 0;
+let cuddleHeartTimer = null;
+let bubbleUntil = 0;
+
 function rand(a, b) { return a + Math.random() * (b - a); }
 function escapeHtml(s) {
   return String(s).replace(/[&<>"]/g, (c) =>
@@ -78,13 +88,17 @@ window.buddy.onCursor((pos) => { cursor.x = pos.x; cursor.y = pos.y; });
 
 // ---- commands from the menu-bar (tray) — all interactions live here, since
 //      the overlay itself never receives clicks (it must never block work) ----
-window.buddy.onTrayCommand((cmd) => {
+window.buddy.onTrayCommand((cmd, arg) => {
   if (cmd === 'heart') {
     happyUntil = Date.now() + 700;
     burstHearts(4);
     if (partnerOnline()) window.buddyNet.send('heart', {});
   } else if (cmd === 'visit') {
     sendVisit();
+  } else if (cmd === 'cuddle') {
+    startCuddle();
+  } else if (cmd === 'bubble') {
+    sendBubble(arg);
   } else if (cmd === 'pause') {
     paused = true;
   } else if (cmd === 'resume') {
@@ -118,10 +132,40 @@ window.addEventListener('buddy-event', (e) => {
     const edge = (m.data && m.data.edge) || 'right';
     guestArrive(m.name || 'kitty', edge);
     showToast(`${m.name || 'her'}'s kitty came to visit!`);
+  } else if (m.event === 'bubble') {
+    showBubble((m.data && m.data.text) || '💕');
+    happyUntil = Date.now() + 700;
+  } else if (m.event === 'cuddle') {
+    enterCuddle(m.name || 'her');
   } else if (m.event === 'poke') {
     surpriseUntil = Date.now() + 700;
   }
 });
+
+// ---- thought bubble (a message that pops over the kitten) ----
+function showBubble(text) {
+  let b = document.getElementById('bubble');
+  if (!b) {
+    b = document.createElement('div');
+    b.id = 'bubble';
+    b.innerHTML = '<span class="bubbletext"></span>';
+    document.body.appendChild(b);
+  }
+  b.querySelector('.bubbletext').textContent = text;
+  b.classList.add('show');
+  bubbleUntil = Date.now() + BUBBLE_MS;
+}
+function sendBubble(text) {
+  showToast(`💬 ${text}`);                 // your own confirmation
+  if (partnerOnline()) window.buddyNet.send('bubble', { text });
+}
+function updateBubble() {
+  const b = document.getElementById('bubble');
+  if (!b) return;
+  if (Date.now() > bubbleUntil) { b.classList.remove('show'); return; }
+  b.style.left = (kitten.x + W / 2 - b.offsetWidth / 2) + 'px';
+  b.style.top  = (kitten.y - b.offsetHeight - 4) + 'px';
+}
 
 // ---- hearts ----
 function spawnHeartAt(x, y) {
@@ -247,6 +291,85 @@ function handleVisit(now) {
   }
 }
 
+// ---- cuddle mode (both kittens meet in the middle and sit together) ----
+function startCuddle() {
+  if (cuddling || visiting) return;
+  if (!partnerOnline()) { surpriseUntil = Date.now() + 700; return; }
+  enterCuddle((window.CONFIG && window.CONFIG.partnerName) || 'her');
+  window.buddyNet.send('cuddle', {});
+}
+
+function enterCuddle(guestName) {
+  if (cuddling) return;
+  cuddling = true;
+  cuddleUntil = Date.now() + CUDDLE_MS;
+  const centerX = window.innerWidth / 2;
+  cuddleSlotX = centerX - W + 14;               // your kitten just left of center
+  cuddleGuest(guestName, centerX - 14);         // partner's kitten just right of center
+  clearInterval(cuddleHeartTimer);
+  cuddleHeartTimer = setInterval(
+    () => spawnHeartAt(centerX + rand(-22, 22), baseY + rand(-12, 6)), 650);
+}
+
+function endCuddle() {
+  cuddling = false;
+  el.classList.remove('cuddle');
+  clearInterval(cuddleHeartTimer);
+  guestLeaveNow();
+  behavior = 'sit'; behaviorUntil = Date.now() + rand(2000, 4000);
+}
+
+function handleCuddle(now) {
+  kitten.y = baseY;
+  const dx = cuddleSlotX - kitten.x;
+  if (Math.abs(dx) > 3) {
+    kitten.x += Math.sign(dx) * WALK_SPEED * 1.7;   // amble to the meet-up
+    facingLeft = dx < 0;
+    el.classList.remove('cuddle');
+    setState('walk');
+  } else {
+    facingLeft = false;                              // face the partner (to the right)
+    el.classList.add('cuddle');
+    setState('pet');                                 // content, eyes closed, blushing
+  }
+  if (now > cuddleUntil) endCuddle();
+}
+
+// A guest kitten that walks in from the right and stays for the cuddle.
+function cuddleGuest(name, slotX) {
+  removeGuest();
+  const y = floorY();
+  const startPX = window.innerWidth + 24;
+  const guest = document.createElement('div');
+  guest.id = 'guest';
+  guest.className = 'guest face-left';               // faces left toward your kitten
+  guest.innerHTML =
+    `<div class="nametag">${escapeHtml(name)}</div>` +
+    `<div class="flip">${document.querySelector('#kitten .cat').outerHTML}</div>`;
+  document.body.appendChild(guest);
+  guest.style.transition = 'none';
+  guest.style.transform = `translate(${startPX}px, ${y}px)`;
+  guest.getBoundingClientRect();
+  requestAnimationFrame(() => {
+    guest.style.transition = 'transform 1.4s ease-in-out';
+    guest.classList.add('walking');
+    guest.style.transform = `translate(${slotX}px, ${y}px)`;
+  });
+  setTimeout(() => {
+    const g = document.getElementById('guest');
+    if (g) { g.classList.remove('walking'); g.classList.add('cuddle'); }
+  }, 1450);
+}
+
+function guestLeaveNow() {
+  const g = document.getElementById('guest');
+  if (!g) return;
+  g.classList.remove('cuddle', 'face-left');         // face right to leave
+  g.classList.add('walking');
+  g.style.transform = `translate(${window.innerWidth + 24}px, ${floorY()}px)`;
+  setTimeout(removeGuest, 1400);
+}
+
 // ---- autonomous behaviour life-cycle ----
 // Inspired by oneko's idle chain: wander -> sit -> groom/scratch -> yawn ->
 // sleep -> wake & stretch. Calm and varied, never chasing the cursor.
@@ -287,6 +410,17 @@ function tick() {
     handleVisit(now);
     el.classList.toggle('face-left', facingLeft);
     el.style.transform = `translate(${kitten.x}px, ${kitten.y}px)`;
+    updateBubble();
+    requestAnimationFrame(tick);
+    return;
+  }
+
+  // While cuddling, the cuddle routine owns its movement.
+  if (cuddling) {
+    handleCuddle(now);
+    el.classList.toggle('face-left', facingLeft);
+    el.style.transform = `translate(${kitten.x}px, ${kitten.y}px)`;
+    updateBubble();
     requestAnimationFrame(tick);
     return;
   }
@@ -358,6 +492,7 @@ function tick() {
 
   el.classList.toggle('face-left', facingLeft);
   el.style.transform = `translate(${kitten.x}px, ${kitten.y}px)`;
+  updateBubble();
   requestAnimationFrame(tick);
 }
 

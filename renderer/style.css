@@ -301,6 +301,42 @@ html, body {
   100% { opacity: 0; transform: translateX(-50%) translateY(-8px); }
 }
 
+/* ===================== Thought bubble ===================== */
+#bubble {
+  position: absolute;
+  left: 0; top: 0;
+  max-width: 220px;
+  padding: 8px 13px;
+  background: #fff;
+  color: #3b2a1a;
+  font: 600 13px system-ui, -apple-system, sans-serif;
+  border-radius: 16px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px) scale(0.9);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  white-space: nowrap;
+}
+#bubble.show { opacity: 1; transform: translateY(0) scale(1); }
+/* little tail pointing down to the kitten */
+#bubble::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  transform: translateX(-50%);
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-top: 8px solid #fff;
+}
+
+/* ===================== Cuddle lean ===================== */
+#kitten.cuddle .cat { animation: leanR 2.6s ease-in-out infinite; }
+.guest.cuddle .cat  { animation: leanL 2.6s ease-in-out infinite; }
+@keyframes leanR { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(5deg); } }
+@keyframes leanL { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-5deg); } }
+
 /* ===================== Surprise mark ===================== */
 .mark {
   position: absolute;

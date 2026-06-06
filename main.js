@@ -17,16 +17,24 @@ function createTray() {
   if (process.platform === 'darwin') tray.setTitle(' 🐱');
   tray.setToolTip('Kitten Buddy');
 
+  const send = (cmd, arg) => win && win.webContents.send('tray-command', cmd, arg);
+  const messages = [
+    'miss you 💕', 'good morning ☀️', 'good night 🌙',
+    'thinking of you 🥰', 'come online 🥺', 'love you ❤️',
+  ];
+
   let paused = false;
   const buildMenu = () => Menu.buildFromTemplate([
-    { label: 'Send a heart 💕',
-      click: () => win && win.webContents.send('tray-command', 'heart') },
-    { label: 'Send kitty to visit 🐾',
-      click: () => win && win.webContents.send('tray-command', 'visit') },
+    { label: 'Send a heart 💕', click: () => send('heart') },
+    { label: 'Send kitty to visit 🐾', click: () => send('visit') },
+    { label: 'Cuddle together 🤍', click: () => send('cuddle') },
+    { label: 'Send a message 💬',
+      submenu: messages.map((t) => ({ label: t, click: () => send('bubble', t) })) },
+    { type: 'separator' },
     { label: paused ? 'Resume kitty' : 'Pause kitty (rest in corner)',
       click: () => {
         paused = !paused;
-        if (win) win.webContents.send('tray-command', paused ? 'pause' : 'resume');
+        send(paused ? 'pause' : 'resume');
         tray.setContextMenu(buildMenu());
       } },
     { type: 'separator' },
