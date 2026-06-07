@@ -85,18 +85,18 @@ jobs:
             | **macOS** | `KittenBuddy-mac.dmg` |
             | **Windows** | `KittenBuddy-Setup.exe` |
 
-            ### First launch (one-time scary click — the app is unsigned)
-            - **macOS:** open the .dmg, drag Kitten Buddy to Applications. If it
-              says *"unidentified developer"*, **right-click the app -> Open ->
-              Open**. (If it ever says *"damaged"*, run in Terminal:
-              `xattr -dr com.apple.quarantine "/Applications/Kitten Buddy.app"`)
-            - **Windows:** run the .exe. If SmartScreen warns, click
-              **More info -> Run anyway**.
+            ### 👉 Full install + pairing instructions
+            See the **[download page](https://github.com/rameezexe/kitten-buddy-releases#readme)**
+            for step-by-step setup (the app is unsigned, so macOS/Windows show a
+            one-time "are you sure" prompt — the page walks you through it).
 
-            ### Pairing
-            On first launch, enter your name and your partner's. One of you picks
-            **"Start a new pair"** and sends the code; the other picks **"Join
-            your partner"** and pastes it. That's it.
+            **Quick version:**
+            - **macOS:** drag to Applications. macOS will say *"damaged"* — it
+              isn't; that's just what Apple shows for non–App Store apps. Open
+              Terminal and run once:
+              `xattr -dr com.apple.quarantine "/Applications/Kitten Buddy.app"`
+            - **Windows:** run the .exe → if SmartScreen warns, **More info ->
+              Run anyway**.
 
             *Privacy: messages are relayed between the two of you in real time and
-            never stored - no accounts, no database.*
+            never stored — no accounts, no database.*
