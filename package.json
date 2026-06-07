@@ -1,6 +1,6 @@
 {
   "name": "kitten-buddy",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "A cute autonomous desktop kitten you share with someone you love",
   "main": "main.js",
   "author": "Rameez",
@@ -26,6 +26,7 @@
       "preload.js",
       "renderer/**/*",
       "assets/**/*",
+      "config.defaults.json",
       "package.json"
     ],
     "mac": {
@@ -34,6 +35,9 @@
       "category": "public.app-category.entertainment",
       "identity": "-",
       "extendInfo": { "LSUIElement": 1 }
+    },
+    "dmg": {
+      "artifactName": "KittenBuddy-mac.${ext}"
     },
     "win": {
       "target": ["nsis"],
@@ -44,7 +48,8 @@
       "perMachine": false,
       "runAfterFinish": true,
       "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
+      "createStartMenuShortcut": true,
+      "artifactName": "KittenBuddy-Setup.${ext}"
     }
   }
 }

@@ -41,7 +41,13 @@
       let m;
       try { m = JSON.parse(e.data); } catch { return; }
 
-      if (m.type === 'roster') {
+      if (m.type === 'error') {
+        // e.g. the pairing code's room is already full (someone else is using it).
+        console.warn('[buddy] relay error:', m.message);
+        pill.className = 'status error';
+        label.textContent = m.code === 'room_full' ? 'code already in use' : (m.message || 'error');
+        return;
+      } else if (m.type === 'roster') {
         m.members.forEach((n) => partners.add(n));
         render();
       } else if (m.type === 'presence') {

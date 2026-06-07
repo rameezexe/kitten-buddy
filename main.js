@@ -1,9 +1,37 @@
 const { app, BrowserWindow, screen, ipcMain, Tray, Menu, nativeImage } = require('electron');
 const path = require('path');
+const fs = require('fs');
 
 let win;
+let setupWin;
 let tray;
 let cursorTimer;
+
+// Settings that are the same for every couple (relay URL + default corner).
+// Baked at build time by scripts/gen-config.js.
+let DEFAULTS = { serverUrl: 'wss://kittenbuddy.dedyn.io', corner: 'bottom-right' };
+try { DEFAULTS = Object.assign(DEFAULTS, require('./config.defaults.json')); } catch { /* use built-ins */ }
+
+// ---------------------------------------------------------------------------
+// Per-couple pairing config, saved on THIS machine (so the same installer
+// works for everyone). Holds: name, partnerName, code, corner.
+// ---------------------------------------------------------------------------
+function userConfigPath() {
+  return path.join(app.getPath('userData'), 'pairing.json');
+}
+function loadUserConfig() {
+  try { return JSON.parse(fs.readFileSync(userConfigPath(), 'utf8')); } catch { return null; }
+}
+function saveUserConfig(cfg) {
+  fs.writeFileSync(userConfigPath(), JSON.stringify(cfg, null, 2));
+}
+function mergedConfig() {
+  return Object.assign({}, DEFAULTS, loadUserConfig() || {});
+}
+function isPaired() {
+  const u = loadUserConfig();
+  return !!(u && u.code && u.name);
+}
 
 function createTray() {
   // macOS: an emoji title in the menu bar (no icon file needed).
@@ -25,22 +53,49 @@ function createTray() {
 
   let paused = false;
   const buildMenu = () => Menu.buildFromTemplate([
-    { label: 'Send a heart 💕', click: () => send('heart') },
-    { label: 'Send kitty to visit 🐾', click: () => send('visit') },
-    { label: 'Cuddle together 🤍', click: () => send('cuddle') },
-    { label: 'Send a message 💬',
+    { label: 'Send a heart 💕', enabled: !!win, click: () => send('heart') },
+    { label: 'Send kitty to visit 🐾', enabled: !!win, click: () => send('visit') },
+    { label: 'Cuddle together 🤍', enabled: !!win, click: () => send('cuddle') },
+    { label: 'Send a message 💬', enabled: !!win,
       submenu: messages.map((t) => ({ label: t, click: () => send('bubble', t) })) },
     { type: 'separator' },
     { label: paused ? 'Resume kitty' : 'Pause kitty (rest in corner)',
+      enabled: !!win,
       click: () => {
         paused = !paused;
         send(paused ? 'pause' : 'resume');
         tray.setContextMenu(buildMenu());
       } },
+    { label: 'Pairing & names…', click: () => openSetup() },
     { type: 'separator' },
     { label: 'Quit Kitten Buddy', click: () => app.quit() },
   ]);
   tray.setContextMenu(buildMenu());
+  // Expose so other code (e.g. after saving setup) can refresh enabled states.
+  createTray._rebuild = () => tray.setContextMenu(buildMenu());
+}
+
+// ---------------------------------------------------------------------------
+// First-run / settings window: a normal, focusable, framed window where the
+// couple enters their names and creates or joins a private pairing code.
+// (The kitten overlay itself is click-through, so it can't host a form.)
+// ---------------------------------------------------------------------------
+function openSetup() {
+  if (setupWin && !setupWin.isDestroyed()) { setupWin.focus(); return; }
+  setupWin = new BrowserWindow({
+    width: 460,
+    height: 640,
+    resizable: false,
+    fullscreenable: false,
+    title: 'Kitten Buddy — Pairing',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+  setupWin.loadFile(path.join(__dirname, 'renderer', 'setup.html'));
+  setupWin.on('closed', () => { setupWin = null; });
 }
 
 function createWindow() {
@@ -80,7 +135,10 @@ function createWindow() {
 
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 
+  win.on('closed', () => { win = null; });
+
   // Push the global cursor position to the renderer ~60x/sec.
+  if (cursorTimer) clearInterval(cursorTimer);
   cursorTimer = setInterval(() => {
     if (!win || win.isDestroyed()) return;
     const p = screen.getCursorScreenPoint();
@@ -89,18 +147,40 @@ function createWindow() {
   }, 16);
 }
 
+// Renderer asks (synchronously, before its scripts run) for the live config.
+ipcMain.on('get-config', (e) => { e.returnValue = mergedConfig(); });
+
+// Setup window saves the couple's identity, then we (re)launch the overlay.
+ipcMain.handle('save-config', (_e, cfg) => {
+  const clean = {
+    name: String(cfg.name || '').trim().slice(0, 40),
+    partnerName: String(cfg.partnerName || '').trim().slice(0, 40),
+    code: String(cfg.code || '').trim(),
+    corner: cfg.corner || DEFAULTS.corner,
+  };
+  saveUserConfig(clean);
+
+  if (win && !win.isDestroyed()) win.webContents.reload();  // pick up new identity
+  else createWindow();
+  if (createTray._rebuild) createTray._rebuild();
+  if (setupWin && !setupWin.isDestroyed()) setupWin.close();
+  return true;
+});
+
 app.whenReady().then(() => {
   // Run as a background utility: no dock icon, just the menu-bar kitten.
   if (process.platform === 'darwin' && app.dock) app.dock.hide();
   // In the shipped app, start automatically on login so the pet is always there.
   if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: true });
-  createWindow();
+
   createTray();
+  if (isPaired()) createWindow();
+  else openSetup();           // very first launch: ask who you are + pair up
 });
 
 app.on('window-all-closed', () => {
-  if (cursorTimer) clearInterval(cursorTimer);
-  if (process.platform !== 'darwin') app.quit();
+  // Don't quit just because the setup window closed; the tray keeps us alive.
+  // (On Windows/Linux there's a real tray icon to quit from.)
 });
 
 ipcMain.on('quit', () => app.quit());

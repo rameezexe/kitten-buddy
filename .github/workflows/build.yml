@@ -1,14 +1,24 @@
-name: build
+name: build & release
 
-# Builds both installers in the cloud:
-#   * macOS .dmg pre-configured as "Rameez" (for you)
-#   * Windows .exe pre-configured as "Angiee" (for her)
-# Download them from the run's Artifacts section.
+# Builds the two installers in the cloud and publishes them as a public
+# GitHub Release in the separate rameezexe/kitten-buddy-releases repo (so the
+# source here can stay private while anyone can download the app):
+#   * macOS  -> KittenBuddy-mac.dmg
+#   * Windows-> KittenBuddy-Setup.exe
+# Identity is no longer baked: every download is identical and each couple
+# pairs themselves on first launch.
+#
+# Trigger by pushing a version tag (git tag v1.0.0 && git push --tags) or via
+# the "Run workflow" button (workflow_dispatch) with a version like v1.0.0.
 
 on:
   push:
-    branches: [ main ]
+    tags: ['v*']
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release tag (e.g. v1.0.0)'
+        required: true
 
 jobs:
   mac:
@@ -19,17 +29,12 @@ jobs:
         with:
           node-version: 20
       - run: npm install
-      - name: Bake config (Rameez)
-        run: node scripts/gen-config.js
-        env:
-          BUDDY_NAME: Rameez
-          BUDDY_PARTNER: Angiee
-          BUDDY_CORNER: bottom-right
+      - run: node scripts/gen-config.js
       - name: Build macOS app
         run: npx electron-builder --mac --publish never   # ad-hoc signed (identity "-")
       - uses: actions/upload-artifact@v4
         with:
-          name: KittenBuddy-mac-Rameez
+          name: mac-dist
           path: dist/*.dmg
 
   windows:
@@ -40,15 +45,56 @@ jobs:
         with:
           node-version: 20
       - run: npm install
-      - name: Bake config (Angiee)
-        run: node scripts/gen-config.js
-        env:
-          BUDDY_NAME: Angiee
-          BUDDY_PARTNER: Rameez
-          BUDDY_CORNER: bottom-right
+      - run: node scripts/gen-config.js
       - name: Build Windows installer
         run: npx electron-builder --win --publish never
       - uses: actions/upload-artifact@v4
         with:
-          name: KittenBuddy-win-Angiee
+          name: win-dist
           path: dist/*.exe
+
+  release:
+    needs: [mac, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Publish to public releases repo
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: rameezexe/kitten-buddy-releases
+          token: ${{ secrets.RELEASE_TOKEN }}
+          tag_name: ${{ github.event.inputs.version || github.ref_name }}
+          name: Kitten Buddy ${{ github.event.inputs.version || github.ref_name }}
+          files: |
+            artifacts/**/*.dmg
+            artifacts/**/*.exe
+          body: |
+            ## Kitten Buddy 🐱💕 — a cute desktop pet for two
+
+            A little kitten lives at the bottom of your screen. Pair with your
+            partner using a private code and send hearts, visits, cuddles, and
+            messages across your two laptops in real time.
+
+            ### Download
+            | Your computer | File |
+            |---|---|
+            | **macOS** | `KittenBuddy-mac.dmg` |
+            | **Windows** | `KittenBuddy-Setup.exe` |
+
+            ### First launch (one-time scary click — the app is unsigned)
+            - **macOS:** open the .dmg, drag Kitten Buddy to Applications. If it
+              says *"unidentified developer"*, **right-click the app -> Open ->
+              Open**. (If it ever says *"damaged"*, run in Terminal:
+              `xattr -dr com.apple.quarantine "/Applications/Kitten Buddy.app"`)
+            - **Windows:** run the .exe. If SmartScreen warns, click
+              **More info -> Run anyway**.
+
+            ### Pairing
+            On first launch, enter your name and your partner's. One of you picks
+            **"Start a new pair"** and sends the code; the other picks **"Join
+            your partner"** and pastes it. That's it.
+
+            *Privacy: messages are relayed between the two of you in real time and
+            never stored - no accounts, no database.*

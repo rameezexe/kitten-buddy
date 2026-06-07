@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Kitten Buddy — Pairing</title>
+    <style>
+      :root { --pink: #ff8aa6; --lav: #8a7bff; --ink: #3b2a2f; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+        color: var(--ink);
+        background: linear-gradient(160deg, #fff0f4 0%, #efeaff 100%);
+        -webkit-user-select: none; user-select: none;
+      }
+      .wrap { padding: 26px 30px 30px; }
+      h1 { font-size: 22px; margin: 6px 0 2px; text-align: center; }
+      .sub { text-align: center; color: #8a7785; font-size: 13px; margin-bottom: 18px; }
+      .cat { display: block; margin: 4px auto 0; width: 70px; }
+
+      label { display: block; font-size: 12px; font-weight: 600; color: #7a6a72;
+        margin: 14px 0 5px; letter-spacing: .02em; }
+      input[type=text] {
+        width: 100%; padding: 11px 12px; border: 1.5px solid #e7d8e2; border-radius: 11px;
+        font-size: 15px; background: #fff; color: var(--ink); outline: none;
+        -webkit-user-select: text; user-select: text;
+      }
+      input[type=text]:focus { border-color: var(--lav); }
+
+      .tabs { display: flex; gap: 8px; margin: 18px 0 4px; }
+      .tab {
+        flex: 1; text-align: center; padding: 10px; border-radius: 11px; cursor: pointer;
+        border: 1.5px solid #e7d8e2; background: #fff; font-size: 13px; font-weight: 600;
+        color: #8a7785;
+      }
+      .tab.active { border-color: var(--lav); background: #f1edff; color: var(--lav); }
+
+      .panel { display: none; margin-top: 12px; }
+      .panel.active { display: block; }
+
+      .codebox {
+        display: flex; gap: 8px; align-items: stretch;
+      }
+      .codebox input { font-family: ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .5px; }
+      .btn {
+        border: none; border-radius: 11px; cursor: pointer; font-weight: 700; font-size: 14px;
+        padding: 12px 14px; color: #fff;
+        background: linear-gradient(135deg, var(--pink), var(--lav));
+      }
+      .btn:disabled { opacity: .5; cursor: default; }
+      .btn.ghost { background: #fff; color: var(--lav); border: 1.5px solid var(--lav);
+        padding: 0 14px; white-space: nowrap; }
+      .hint { font-size: 12px; color: #9a8a92; margin-top: 8px; line-height: 1.5; }
+      .save { width: 100%; margin-top: 22px; padding: 14px; font-size: 15px; }
+      .err { color: #d4456a; font-size: 12px; min-height: 16px; margin-top: 8px; }
+      .copied { color: var(--lav); }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <svg class="cat" viewBox="0 0 100 92" xmlns="http://www.w3.org/2000/svg">
+        <ellipse cx="50" cy="70" rx="25" ry="19" fill="#f2992f"/>
+        <path d="M30 22 L23 3 L45 16 Z" fill="#f2992f"/>
+        <path d="M70 22 L77 3 L55 16 Z" fill="#f2992f"/>
+        <circle cx="50" cy="40" r="23" fill="#ffc06a"/>
+        <path d="M35 43 q5 5 10 0" stroke="#3b2a1a" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+        <path d="M55 43 q5 5 10 0" stroke="#3b2a1a" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+        <ellipse cx="33" cy="48" rx="5" ry="3" fill="#ff9ab0"/>
+        <ellipse cx="67" cy="48" rx="5" ry="3" fill="#ff9ab0"/>
+        <path d="M47 50 h6 l-3 3 z" fill="#ff8aa6"/>
+      </svg>
+      <h1>Hi! Let's pair your kittens 🐱</h1>
+      <div class="sub">Two laptops sharing one secret code become a couple.</div>
+
+      <label>Your name</label>
+      <input id="name" type="text" placeholder="e.g. Rameez" maxlength="40" autofocus />
+
+      <label>Your partner's name</label>
+      <input id="partner" type="text" placeholder="e.g. Angiee" maxlength="40" />
+
+      <div class="tabs">
+        <div class="tab active" id="tab-new">✨ Start a new pair</div>
+        <div class="tab" id="tab-join">🔗 Join your partner</div>
+      </div>
+
+      <div class="panel active" id="panel-new">
+        <label>Your private pairing code</label>
+        <div class="codebox">
+          <input id="newcode" type="text" readonly />
+          <button class="btn ghost" id="copy">Copy</button>
+        </div>
+        <div class="hint" id="newhint">
+          Send this code to your partner. They'll open Kitten Buddy, pick
+          <b>“Join your partner”</b>, and paste it. Keep it private — anyone with
+          the code can pair with you.
+        </div>
+      </div>
+
+      <div class="panel" id="panel-join">
+        <label>Paste the code your partner sent you</label>
+        <input id="joincode" type="text" placeholder="kb-xxxxxxxxxxxxxxxx" />
+        <div class="hint">Both of you must use the exact same code to find each other.</div>
+      </div>
+
+      <div class="err" id="err"></div>
+      <button class="btn save" id="save">Save & meet my kitten 🐾</button>
+    </div>
+
+    <script src="setup.js"></script>
+  </body>
+</html>
