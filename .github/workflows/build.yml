@@ -67,6 +67,8 @@ jobs:
           token: ${{ secrets.RELEASE_TOKEN }}
           tag_name: ${{ github.event.inputs.version || github.ref_name }}
           name: Kitten Buddy ${{ github.event.inputs.version || github.ref_name }}
+          draft: false
+          make_latest: true
           files: |
             artifacts/**/*.dmg
             artifacts/**/*.exe
